@@ -84,7 +84,7 @@ npm run tlc:overspend            # → Error: Invariant NoOverspend is violated 
 npm run tlc:atomic               # → No error found; safety + Liveness hold over all 205 states
 #   reproducible: `nix develop` (flake.nix provides node 24 + tlc), or `nix run .#tlc-atomic`
 
-# The interaction — ask the live board what to pick up (needs `gh auth` + read:project):
+# The interaction — ask the live board what to pick up:
 npm run next -- --top 12                 # ranked ready queue across the org + budget verdict
 npm run next -- --repo prx --budget rolling-5h
 ```
