@@ -210,7 +210,14 @@ export const nextVerb: VerbSpec<typeof NextInput, typeof NextOutput, Deps> = def
     // ready — #127 sat at rank 1 while a session held it. Ask the adjudicating
     // DO about the window the caller is about to see. Bounded, open (no
     // credential), and fail-open: see src/held.ts.
-    const window = ranked.slice(0, input.top);
+    // The pick is the first item THIS caller can run, which can rank below N on
+    // the whole list, so the window is the top N of each list the caller is
+    // shown (the pick heads the executable one), not the top N overall.
+    const canRun = (r: (typeof ranked)[number]) => toQ(r).missing.length === 0;
+    const window = [
+      ...ranked.filter(canRun).slice(0, input.top),
+      ...ranked.filter((r) => !canRun(r)).slice(0, input.top),
+    ];
     const live = await verifyHeld(window.map((r) => scoped[r.number].id), deps?.probe);
     const ranked2 = live.held.size === 0
       ? ranked
