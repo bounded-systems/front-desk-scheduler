@@ -24,6 +24,7 @@ import type { RawTypedEdge, SchedulingItem } from "../src/scheduling.ts";
 import { graphVerb, nextVerb } from "../src/verbs.ts";
 import type { SchedulerReads } from "../src/reads.ts";
 import { ROLLING_5H_BUDGET } from "../src/policy.ts";
+import { probeActor } from "../src/capability.ts";
 import { DEFAULT_HELD_WINDOW, NO_EXCLUSION, renderExclusion, type StatusProbe, verifyHeld } from "../src/held.ts";
 
 // Same reason as next.test.ts: nothing here may touch the real Worker. Every
@@ -205,6 +206,23 @@ test("only the top N are probed — the fan-out is bounded", async () => {
   const p = probeOf({});
   await nextVerb.run(input({ top: 5 }), { reads: mockReads(items), probe: p });
   assert.equal(p.seen.length, 5, `probed ${p.seen.length}, expected the top 5 only`);
+});
+
+test("the pick is probed even when it ranks below the top N of the whole list", async () => {
+  // The caller lacks `gh`, so the three top-ranked items are not theirs; the
+  // pick is rank 4, outside a top-2 window over the whole list.
+  const noGh = probeActor({ env: {}, resolveBinary: () => null });
+  const items = [
+    item({ id: "g1", number: 1, value: 99, needs: ["gh"] }),
+    item({ id: "g2", number: 2, value: 98, needs: ["gh"] }),
+    item({ id: "g3", number: 3, value: 97, needs: ["gh"] }),
+    item({ id: "mine", number: 4, value: 10 }),
+    item({ id: "mine2", number: 5, value: 5 }),
+  ];
+  const p = probeOf({ mine: heldBy("gha/session-7", null) });
+  const out = await nextVerb.run(input({ top: 2 }), { reads: mockReads(items), actor: noGh, probe: p });
+  assert.ok(p.seen.includes("mine"), "the pick must be probed");
+  assert.equal(out.pick?.number, 5, "a held pick is not offered");
 });
 
 test("with no probe and no endpoint, the verb behaves exactly as before", async () => {
