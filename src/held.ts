@@ -23,9 +23,12 @@
  * nothing — which is exactly why #43 scoped this to the pick and the top N
  * rather than the whole board, and split the remainder to #84.
  *
- * The bound matters: `top` is 10 by default, so this is ten open GETs, and the
- * read plane keeps its no-credential property because `/status` is open (like
- * `/history`). Nothing here needs a token.
+ * For `next`, "the top N" is the top N of each list it shows: what the caller can
+ * run, and what needs a capability they lack. The pick heads the first list.
+ *
+ * The bound matters: `top` is 10 by default, so `next` makes at most twenty open
+ * GETs, and the read plane keeps its no-credential property because `/status` is
+ * open (like `/history`). Nothing here needs a token.
  *
  * ## Two deliberate choices
  *
@@ -79,8 +82,8 @@ export interface LiveExclusion {
  * probing every ready item is the whole-board case (#84) that #43 deliberately
  * did not take.
  *
- * Ten matches `next`'s default, so both verbs verify the same depth and a
- * caller comparing them does not see one contradict the other.
+ * Ten matches `next`'s default `top`. `next` looks up that many of each list it
+ * shows, so it can check items that `graph`'s single window does not reach.
  */
 export const DEFAULT_HELD_WINDOW = 10;
 
@@ -123,7 +126,7 @@ export async function verifyHeld(
   let unobserved = 0;
 
   // Concurrent: the fan-out is bounded by the caller's window, and serialising
-  // ten round trips would put the latency squarely in the path of every `next`.
+  // its round trips would put the latency squarely in the path of every `next`.
   const results = await Promise.allSettled(ids.map((id) => ask(id)));
   for (const [i, r] of results.entries()) {
     const itemId = ids[i];
@@ -161,7 +164,7 @@ export function renderExclusion(x: {
   const lines: string[] = [];
   if (x.heldCount > 0) {
     lines.push(
-      `~ ${x.heldCount} of the top ${x.checked} ${x.heldCount === 1 ? "is" : "are"} held and excluded — ` +
+      `~ ${x.heldCount} of the ${x.checked} looked up ${x.heldCount === 1 ? "is" : "are"} held and excluded — ` +
         "verified against the lease plane, not the mirror.",
     );
   }
@@ -169,7 +172,7 @@ export function renderExclusion(x: {
     // The one thing that must never be silent: exclusion partly did not run,
     // so a held item may be sitting in the queue below.
     lines.push(
-      `! ${x.unobserved} of the top ${x.checked} could not be checked against the lease plane — ` +
+      `! ${x.unobserved} of the ${x.checked} looked up could not be checked against the lease plane — ` +
         "those stay listed, so one of them may already be held.",
     );
   }
