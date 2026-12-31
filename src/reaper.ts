@@ -48,10 +48,11 @@ export const CANDIDATE_CLOSED_WINDOW_DAYS = 14;
 
 /** Candidate item_ids, from the mirror over the unauthenticated read plane.
  *
- * Three bounded queries, not one whole-table walk (#88): the schedulable set is
- * the same non-Done read `next` accepts unpaginated (~hundreds), the closed
- * window is time-bounded, and projected-active is bounded by concurrent
- * holders. The union deliberately over-approximates — /status on a lease-less
+ * Three narrow queries, not one whole-table walk (#88). The closed window is
+ * time-bounded and projected-active is bounded by concurrent holders, but the
+ * schedulable set grows with the board: 1344 rows on 2026-12-30, past the
+ * API's 1000-row cap. So the runners page these through `readPagedSelect`; do
+ * not issue them bare. The union deliberately over-approximates — /status on a lease-less
  * item is one cheap open read.
  */
 export const CANDIDATE_SQL = {

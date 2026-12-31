@@ -307,3 +307,19 @@ export async function readPaged<T>(
   }
   return { rows, at: head };
 }
+
+/**
+ * `readPaged` for a SELECT that already carries its own WHERE or DISTINCT.
+ *
+ * `readPaged` appends its cursor as a WHERE, so a filtered query cannot be its
+ * base. Wrapped as a derived table it can: the inner filter stays as written,
+ * the cursor lands outside it, and the pin still reaches the inner table.
+ * `keyColumns` must be unique in the SELECT's result and among its columns.
+ */
+export async function readPagedSelect<T>(
+  selectSql: string,
+  keyColumns: readonly string[],
+  ref = "main",
+): Promise<T[]> {
+  return (await readPaged<T>(`SELECT * FROM (${selectSql}) AS paged`, keyColumns, ref)).rows;
+}

@@ -8,7 +8,7 @@
  */
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { query, readAllItems } from "../src/dolthub.ts";
+import { query, readAllItems, readPagedSelect } from "../src/dolthub.ts";
 
 const HEAD = "kga06dqt7p5iqt491r1gl393bagl1p7l"; // 32 chars — resolveHead's shape pin
 
@@ -150,6 +150,45 @@ test("readAllItems: falls back to the legacy shape when `needs` is absent", asyn
     const { items } = await readAllItems();
     assert.equal(items.length, 2);
     assert.equal(asked, 1, "retried once, then stayed on the legacy shape");
+  } finally {
+    f.restore();
+  }
+});
+
+// ── a filtered SELECT, paged: the lease lanes' candidate read ───────────────
+
+test("readPagedSelect: pages a filtered SELECT past the cap, keeping its filter and the pin", async () => {
+  // 1344 schedulable items — the real count on 2026-12-30, 344 over the cap.
+  const all = page(1, 1344);
+  const f = withFetch(headResponder((sql) => {
+    const after = /item_id > '([^']*)'/.exec(sql)?.[1] ?? "";
+    return { rows: all.filter((r) => r.item_id > after).slice(0, 600) };
+  }));
+  try {
+    const rows = await readPagedSelect<{ item_id: string }>(
+      "SELECT item_id FROM items WHERE status <> 'Done' AND closed_at IS NULL",
+      ["item_id"],
+    );
+    assert.deepEqual(rows.map((r) => r.item_id), all.map((r) => r.item_id));
+    const pages = f.sql.filter((s) => /FROM items/.test(s));
+    assert.equal(pages.length, 3, "1344 rows = 3 pages of 600");
+    const inner = `(SELECT item_id FROM items AS OF '${HEAD}' WHERE status <> 'Done' AND closed_at IS NULL) AS paged`;
+    assert.ok(pages.every((s) => s.includes(inner)), "same filter and same pin on every page");
+    assert.ok(pages.every((s) => s.endsWith(" ORDER BY item_id LIMIT 600")));
+    assert.match(pages[1]!, /AS paged WHERE .*item_id > '000600'/, "the cursor sits outside the filter");
+  } finally {
+    f.restore();
+  }
+});
+
+test("readPagedSelect: a missing table's error passes through for the caller to judge", async () => {
+  // candidateIds degrades to empty on exactly this message, and on no other.
+  const f = withFetch(headResponder(() => ({ rows: [], status: "Error", message: "table not found: claims" })));
+  try {
+    await assert.rejects(
+      () => readPagedSelect("SELECT DISTINCT item_id FROM claims WHERE status = 'active'", ["item_id"]),
+      /table not found: claims/,
+    );
   } finally {
     f.restore();
   }
