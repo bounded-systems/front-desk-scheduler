@@ -227,6 +227,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: unknown) => {
-  console.error(`expiry-watch: ${e instanceof Error ? e.message : String(e)}`);
+  const message = e instanceof Error ? e.message : String(e);
+  console.error(`::error title=expiry-watch::${message.replace(/[\r\n]+/g, " ")}`);
+  console.error(`expiry-watch: ${message}`);
   process.exit(1);
 });
