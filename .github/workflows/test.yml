@@ -67,7 +67,12 @@ jobs:
         run: deno check
 
       - name: Unit suite
-        run: npm test
+        run: |
+          set -o pipefail
+          npm test > /tmp/t.out 2>&1 && exit 0
+          msg="$(grep -A60 'failing tests' /tmp/t.out | head -c 3500 | tr '%' '~' | awk '{printf "%s%%0A", $0}')"
+          echo "::error title=unit suite::$msg"
+          exit 1
 
       # Same discipline as the SHACL fixtures below, for the claim-verb worked
       # example (specs/claim-e2e): the run asserts its own expectations (clean
