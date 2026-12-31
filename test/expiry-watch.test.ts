@@ -125,11 +125,11 @@ test("closedAt prefers the recorded release, and falls back to the factual expir
 
 test("a silent collector is red BEFORE any backstop fires — the leading indicator", () => {
   assert.deepEqual(classifyReaperLiveness(NOW - 10 * 60_000, NOW), { state: "live", ageSec: 600 });
-  assert.equal(classifyReaperLiveness(NOW - 5 * HOUR, NOW).state, "silent");
+  assert.equal(classifyReaperLiveness(NOW - 15 * HOUR, NOW).state, "silent");
   assert.deepEqual(classifyReaperLiveness(null, NOW), { state: "never" });
-  // Five hours is ten missed sweeps on a twice-hourly cron; the limit sits above
-  // a flake and far below the 24h backstop.
-  assert.ok(5 * HOUR / 1000 > REAPER_SILENCE_LIMIT_SEC);
+  // The limit sits above the hours-long gaps GitHub leaves between scheduled
+  // runs, and below the 24h backstop.
+  assert.ok(15 * HOUR / 1000 > REAPER_SILENCE_LIMIT_SEC);
 });
 
 test("clock skew is clamped, not reported as a negative age", () => {
