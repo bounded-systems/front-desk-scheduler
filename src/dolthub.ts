@@ -93,7 +93,7 @@ export async function meta(): Promise<{ syncedAt: string; commit: string } | nul
   );
   if (rows.length === 0) return null;
   const head = await query<{ commit_hash: string }>(
-    "SELECT commit_hash FROM dolt_log ORDER BY date DESC LIMIT 1",
+    "SELECT DOLT_HASHOF('HEAD') AS commit_hash",
   ).catch(() => []);
   return { syncedAt: rows[0].synced_at, commit: head[0]?.commit_hash?.slice(0, 12) ?? "?" };
 }
@@ -101,12 +101,12 @@ export async function meta(): Promise<{ syncedAt: string; commit: string } | nul
 /** Latest commit on `branch` — the snapshot identity a pinned read is made against. */
 export async function resolveHead(branch = "main"): Promise<string | null> {
   const rows = await query<{ commit_hash: string }>(
-    "SELECT commit_hash FROM dolt_log ORDER BY date DESC LIMIT 1",
+    "SELECT DOLT_HASHOF('HEAD') AS commit_hash",
     branch,
   ).catch(() => []);
   const h = rows[0]?.commit_hash;
   // Defensive: the hash is interpolated into SQL below. It comes from our own
-  // dolt_log, but pin the shape anyway so a surprise can't become an injection.
+  // mirror, but pin the shape anyway so a surprise can't become an injection.
   return h && /^[a-z0-9]{32}$/.test(h) ? h : null;
 }
 
