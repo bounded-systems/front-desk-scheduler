@@ -173,6 +173,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: unknown) => {
-  console.error(`reap-leases: ${e instanceof Error ? e.message : String(e)}`);
+  const message = e instanceof Error ? e.message : String(e);
+  console.error(`::error title=reap-leases::${message.replace(/[\r\n]+/g, " ")}`);
+  console.error(`reap-leases: ${message}`);
   process.exit(1);
 });
