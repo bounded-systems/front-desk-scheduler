@@ -57,8 +57,8 @@ name: lease-expiry-watch
 # on its own instead of carrying one incident forever.
 on:
   schedule:
-    # Every 3 hours, matched to the 3h reaper-silence limit so a dead collector
-    # is detected in hours. Offset from reap-leases' :13/:43 and
+    # Every 3 hours, well inside the 14h reaper-silence limit, so a dead collector
+    # is reported soon after it crosses the limit. Offset from reap-leases' :13/:43 and
     # lease-projection's :29 — this lane reads the DOs, so it does not need to
     # follow a projection run.
     - cron: "51 */3 * * *"
