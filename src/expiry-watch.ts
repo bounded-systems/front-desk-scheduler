@@ -69,18 +69,19 @@ export const ALARM_WINDOW_DAYS = 7;
 /** How long reap-leases may be silent before that alone is the alarm.
  *
  *  The reaper's cron is twice hourly (`13,43 * * * *`), but a SCHEDULED cron is
- *  not a guarantee — GitHub delays them under load, and the observed gap
- *  between real consecutive successes has reached 83 minutes (19:57 → 21:20 on
- *  2026-08-03). So this is calibrated against what the lane actually does
- *  rather than against what its cron says: three hours is roughly double the
- *  worst gap seen, which keeps a delayed-but-healthy reaper from crying wolf
- *  while staying far inside the 24h backstop.
+ *  not a guarantee — GitHub delays and drops them. On 2026-12-30 the gaps
+ *  between consecutive runs were 7h38m and 5h12m; the longest from 2026-12-20
+ *  to then was 10h55m. So this is calibrated against what the lane actually
+ *  does rather than against what its cron says: fourteen hours clears those
+ *  gaps and stays inside the 24h backstop. It does not clear every gap on
+ *  record: the first half of December had several of 15 to 26 hours, and one
+ *  like that SHOULD be red, because it eats most of the backstop.
  *
  *  This is the LEADING indicator and the reason it is worth more than the
  *  expiry count: a dead GC shows up here within hours, whereas the first
  *  `expired` row confirming it is 24h of backstop away. An expiry is the
  *  lagging confirmation, not the primary signal. */
-export const REAPER_SILENCE_LIMIT_SEC = 3 * 3600;
+export const REAPER_SILENCE_LIMIT_SEC = 14 * 3600;
 
 /** When a grant interval actually ended.
  *
