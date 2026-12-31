@@ -161,6 +161,13 @@ export function verdictFromPrProbe(p: PrProbe): ReapVerdict {
   return { collect: false, why: "unobservable" };
 }
 
+/** The release switch, `FDS_REAP_APPLY`. Only the exact value `1` releases;
+ *  unset or anything else lists what would be released and releases nothing,
+ *  because a finished PR does not prove that nobody still works under its lease. */
+export function releasesEnabled(value: string | undefined): boolean {
+  return value === "1";
+}
+
 /** The sweep's honesty ledger — every candidate lands in exactly one bucket,
  *  so "covered everything" is a claim the numbers back or refute. */
 export interface SweepReport {
@@ -168,6 +175,8 @@ export interface SweepReport {
   polled: number;
   live: number;
   reaped: number;
+  /** Would have been reaped, but the release switch is off (`releasesEnabled`). */
+  wouldReap: number;
   /** DO refused the reap — evidence went stale between /status and /reap. */
   refused: number;
   skipped: {
@@ -188,6 +197,7 @@ export function emptyReport(): SweepReport {
     polled: 0,
     live: 0,
     reaped: 0,
+    wouldReap: 0,
     refused: 0,
     skipped: { notLive: 0, noReferent: 0, unrecognizedKind: 0, malformedReferent: 0, alive: 0, unobservable: 0 },
     failures: 0,

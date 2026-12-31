@@ -73,6 +73,9 @@ jobs:
           # probes. Repo-scoped: a probe of a repo this token cannot see reads
           # as UNOBSERVABLE and releases nothing, by design.
           GH_TOKEN: ${{ github.token }}
+          # The release switch. Unset: report only, nothing is released. Set the
+          # Actions variable to 1, after reading one listed run, to release.
+          FDS_REAP_APPLY: ${{ vars.FDS_REAP_APPLY }}
         run: |
           set -uo pipefail
           if [ -z "${FDS_CLAIM_ENDPOINT:-}" ]; then
@@ -86,6 +89,7 @@ jobs:
           {
             echo "### reap-leases"
             echo '```'
+            grep -h "^reap-leases: would release" /tmp/reap.out || true
             grep -h "FDS-REAP-RESULT" /tmp/reap.out || echo "no verdict line — the sweep errored before reporting"
             echo '```'
             echo "Collecting requires a POSITIVE observation (merged/closed/gone);"
