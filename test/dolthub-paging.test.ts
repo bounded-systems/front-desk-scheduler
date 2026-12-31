@@ -52,7 +52,7 @@ const page = (from: number, n: number, repository = "prx") =>
   Array.from({ length: n }, (_, i) => item(String(from + i).padStart(6, "0"), repository));
 
 function headResponder(handler: Handler): Handler {
-  return (sql) => (/FROM dolt_log/.test(sql) ? { rows: [{ commit_hash: HEAD }] } : handler(sql));
+  return (sql) => (/DOLT_HASHOF\('HEAD'\)/.test(sql) ? { rows: [{ commit_hash: HEAD }] } : handler(sql));
 }
 
 test("readAllItems: walks past the row cap in pages and returns every row", async () => {
