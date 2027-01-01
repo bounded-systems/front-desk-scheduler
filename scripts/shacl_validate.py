@@ -96,7 +96,9 @@ def read_live():
     would have fit in one request; it is paged anyway because "it fits today" is
     the assumption #88 was filed about.
     """
-    head = dhub("SELECT commit_hash FROM dolt_log ORDER BY date DESC LIMIT 1")[0]["commit_hash"]
+    # The branch pointer, not a sort of dolt_log: sorting the whole history passed
+    # DoltHub's query deadline once the mirror had a few thousand commits.
+    head = dhub("SELECT hash FROM dolt_branches WHERE name = 'main'")[0]["hash"]
 
     items, last = [], ""
     while True:
