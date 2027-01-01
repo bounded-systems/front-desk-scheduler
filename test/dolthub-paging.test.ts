@@ -52,7 +52,7 @@ const page = (from: number, n: number, repository = "prx") =>
   Array.from({ length: n }, (_, i) => item(String(from + i).padStart(6, "0"), repository));
 
 function headResponder(handler: Handler): Handler {
-  return (sql) => (/FROM dolt_log/.test(sql) ? { rows: [{ commit_hash: HEAD }] } : handler(sql));
+  return (sql) => (/FROM dolt_branches/.test(sql) ? { rows: [{ hash: HEAD }] } : handler(sql));
 }
 
 test("readAllItems: walks past the row cap in pages and returns every row", async () => {
@@ -108,6 +108,27 @@ test("readAllItems: every page is pinned to ONE commit, and it is reported", asy
     // Unpinned, page 2 could read a board page 1 never saw.
     assert.ok(pages.every((s) => s.includes(`FROM items AS OF '${HEAD}'`)), "same pin on every page");
   } finally {
+    f.restore();
+  }
+});
+
+test("readAllItems: a failed head lookup is reported, and the read goes on unpinned", async () => {
+  const f = withFetch((sql) =>
+    /FROM dolt_branches/.test(sql)
+      ? { rows: [], status: "Error", message: "query error: context deadline exceeded" }
+      : { rows: page(1, 2) }
+  );
+  const realError = console.error;
+  const errors: string[] = [];
+  console.error = (...args: unknown[]) => { errors.push(args.join(" ")); };
+  try {
+    const { items, at } = await readAllItems();
+    assert.equal(items.length, 2);
+    assert.equal(at, null);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0]!, /head of main, reading unpinned — .*context deadline exceeded/);
+  } finally {
+    console.error = realError;
     f.restore();
   }
 });

@@ -92,22 +92,34 @@ export async function meta(): Promise<{ syncedAt: string; commit: string } | nul
     "SELECT synced_at FROM sync_log ORDER BY id DESC LIMIT 1",
   );
   if (rows.length === 0) return null;
-  const head = await query<{ commit_hash: string }>(
-    "SELECT commit_hash FROM dolt_log ORDER BY date DESC LIMIT 1",
-  ).catch(() => []);
-  return { syncedAt: rows[0].synced_at, commit: head[0]?.commit_hash?.slice(0, 12) ?? "?" };
+  const head = await resolveHead();
+  return { syncedAt: rows[0].synced_at, commit: head?.slice(0, 12) ?? "?" };
 }
 
-/** Latest commit on `branch` — the snapshot identity a pinned read is made against. */
+/**
+ * Latest commit on `branch` — the snapshot identity a pinned read is made against.
+ *
+ * Reads the branch pointer. Sorting `dolt_log` for it passed DoltHub's query
+ * deadline once the mirror had a few thousand commits.
+ *
+ * A failed lookup still returns null, so callers read unpinned rather than not
+ * at all, but it says so on stderr: an unpinned read looks the same otherwise.
+ */
 export async function resolveHead(branch = "main"): Promise<string | null> {
-  const rows = await query<{ commit_hash: string }>(
-    "SELECT commit_hash FROM dolt_log ORDER BY date DESC LIMIT 1",
+  let why = "no usable commit hash returned";
+  const rows = await query<{ hash: string }>(
+    `SELECT hash FROM dolt_branches WHERE name = ${sqlQuote(branch)}`,
     branch,
-  ).catch(() => []);
-  const h = rows[0]?.commit_hash;
+  ).catch((e: unknown) => {
+    why = e instanceof Error ? e.message : String(e);
+    return [];
+  });
+  const h = rows[0]?.hash;
   // Defensive: the hash is interpolated into SQL below. It comes from our own
-  // dolt_log, but pin the shape anyway so a surprise can't become an injection.
-  return h && /^[a-z0-9]{32}$/.test(h) ? h : null;
+  // mirror, but pin the shape anyway so a surprise can't become an injection.
+  if (h && /^[a-z0-9]{32}$/.test(h)) return h;
+  console.error(`dolthub: could not resolve the head of ${branch}, reading unpinned — ${why}`);
+  return null;
 }
 
 /** Pin every mirror-table FROM in `sql` to one commit. Dolt's `AS OF` is
