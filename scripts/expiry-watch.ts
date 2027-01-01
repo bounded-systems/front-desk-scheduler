@@ -42,7 +42,7 @@
  * whole class.
  */
 
-import { query } from "../src/dolthub.ts";
+import { queryItemIds } from "../src/dolthub.ts";
 import { fetchLeaseHistory } from "../src/lease-client.ts";
 import { candidateIds } from "../src/reaper.ts";
 import {
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
     ? { state: "unknown", why: last.unknown }
     : classifyReaperLiveness(last.ms, now, REAPER_SILENCE_LIMIT_SEC);
 
-  const ids = await candidateIds((sql) => query<{ item_id: string }>(sql));
+  const ids = await candidateIds(queryItemIds);
   report.candidates = ids.length;
 
   const CONCURRENCY = 8;
