@@ -48,11 +48,12 @@ export const CANDIDATE_CLOSED_WINDOW_DAYS = 14;
 
 /** Candidate item_ids, from the mirror over the unauthenticated read plane.
  *
- * Three bounded queries, not one whole-table walk (#88): the schedulable set is
- * the same non-Done read `next` accepts unpaginated (~hundreds), the closed
- * window is time-bounded, and projected-active is bounded by concurrent
- * holders. The union deliberately over-approximates — /status on a lease-less
- * item is one cheap open read.
+ * Three narrowed queries, not one whole-table walk (#88): the non-Done set, the
+ * time-bounded closed window, and projected-active, bounded by concurrent
+ * holders. Narrowed is not small: the non-Done set grows with the backlog and
+ * passed the read plane's 1000-row cap, so the runners page every one of these
+ * (`queryItemIds` in dolthub.ts). The union deliberately over-approximates —
+ * /status on a lease-less item is one cheap open read.
  */
 export const CANDIDATE_SQL = {
   schedulable: "SELECT item_id FROM items WHERE status <> 'Done' AND closed_at IS NULL",
