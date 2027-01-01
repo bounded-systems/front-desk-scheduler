@@ -30,7 +30,7 @@
  */
 
 import { fetchLeaseStatus, reapLeaseRemote } from "../src/lease-client.ts";
-import { query } from "../src/dolthub.ts";
+import { queryItemIds } from "../src/dolthub.ts";
 import {
   candidateIds,
   emptyReport,
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
   // The union lives in src/reaper.ts so the expiry monitor (#113) enumerates the
   // SAME set — its blind spot is then this sweep's blind spot by construction
   // rather than by coincidence.
-  const ids = await candidateIds((sql) => query<{ item_id: string }>(sql));
+  const ids = await candidateIds(queryItemIds);
   report.candidates = ids.length;
 
   const CONCURRENCY = 8;

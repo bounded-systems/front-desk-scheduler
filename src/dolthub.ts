@@ -307,3 +307,13 @@ export async function readPaged<T>(
   }
   return { rows, at: head };
 }
+
+/**
+ * Any `SELECT item_id …` read, walked to the end.
+ *
+ * Wrapped as a derived table because `readPaged` appends its own WHERE, and the
+ * callers' queries already carry one.
+ */
+export async function queryItemIds(sql: string): Promise<{ item_id: string }[]> {
+  return (await readPaged<{ item_id: string }>(`SELECT item_id FROM (${sql}) AS candidates`, ["item_id"])).rows;
+}

@@ -8,7 +8,8 @@
  */
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { query, readAllItems } from "../src/dolthub.ts";
+import { query, queryItemIds, readAllItems } from "../src/dolthub.ts";
+import { CANDIDATE_SQL, candidateIds } from "../src/reaper.ts";
 
 const HEAD = "kga06dqt7p5iqt491r1gl393bagl1p7l"; // 32 chars — resolveHead's shape pin
 
@@ -150,6 +151,30 @@ test("readAllItems: falls back to the legacy shape when `needs` is absent", asyn
     const { items } = await readAllItems();
     assert.equal(items.length, 2);
     assert.equal(asked, 1, "retried once, then stayed on the legacy shape");
+  } finally {
+    f.restore();
+  }
+});
+
+test("queryItemIds: the reaper's candidate read walks past the row cap", async () => {
+  // 1337 schedulable rows — the real board on 2027-01-01, 337 over the cap.
+  const all = page(1, 1337).map(({ item_id }) => ({ item_id }));
+  const f = withFetch(headResponder((sql) => {
+    if (!sql.includes("status <> 'Done'")) return { rows: [] };
+    const after = /item_id > '([^']*)'/.exec(sql)?.[1] ?? "";
+    return { rows: all.filter((r) => r.item_id > after).slice(0, 600) };
+  }));
+  try {
+    const ids = await candidateIds(queryItemIds);
+    assert.equal(ids.length, 1337);
+    const pages = f.sql.filter((s) => s.includes("status <> 'Done'"));
+    assert.equal(pages.length, 3, "1337 rows = 3 pages of 600");
+    // The keyset predicate sits OUTSIDE the query's own WHERE, and the pin inside.
+    const pinned = CANDIDATE_SQL.schedulable.replace("FROM items", `FROM items AS OF '${HEAD}'`);
+    assert.equal(
+      pages[1],
+      `SELECT item_id FROM (${pinned}) AS candidates WHERE ((item_id > '000600')) ORDER BY item_id LIMIT 600`,
+    );
   } finally {
     f.restore();
   }
